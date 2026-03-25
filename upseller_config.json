@@ -1,0 +1,89 @@
+{
+  "enabled": true,
+  "source_name": "UpSeller",
+  "watch_folder": "",
+  "file_patterns": [
+    "*.csv",
+    "*.json",
+    "*.xlsx"
+  ],
+  "scan_interval_seconds": 20,
+  "source_url": "",
+  "source_url_enabled": false,
+  "request_timeout_seconds": 15,
+  "request_headers": {},
+  "auth_bearer_token": "",
+  "auth_cookie": "",
+  "xlsx_sheet_name": "",
+  "allow_missing_status_as_sale": true,
+  "field_mapping": {
+    "sale_id": [
+      "sale_id",
+      "pedido",
+      "order_id",
+      "id_pedido",
+      "id"
+    ],
+    "line_id": [
+      "line_id",
+      "item_id",
+      "id_item"
+    ],
+    "reference": [
+      "reference",
+      "referencia",
+      "sku",
+      "codigo"
+    ],
+    "base_color": [
+      "base_color",
+      "cor_base",
+      "cor"
+    ],
+    "finish": [
+      "finish",
+      "acabamento",
+      "material"
+    ],
+    "size": [
+      "size",
+      "tamanho",
+      "numeracao",
+      "numeração"
+    ],
+    "quantity": [
+      "quantity",
+      "qtd",
+      "quantidade"
+    ],
+    "sold_at": [
+      "sold_at",
+      "data_venda",
+      "created_at"
+    ],
+    "cancelled_at": [
+      "cancelled_at",
+      "cancelado_em",
+      "data_cancelamento"
+    ],
+    "status": [
+      "status",
+      "situacao",
+      "status_pedido"
+    ]
+  },
+  "status_map": {
+    "paid": "sale",
+    "approved": "sale",
+    "completed": "sale",
+    "concluido": "sale",
+    "concluído": "sale",
+    "pago": "sale",
+    "cancelled": "cancel",
+    "canceled": "cancel",
+    "cancelado": "cancel",
+    "estornado": "cancel",
+    "refunded": "cancel",
+    "devolvido": "cancel"
+  }
+}

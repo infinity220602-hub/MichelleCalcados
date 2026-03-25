@@ -1,0 +1,865 @@
+{% extends 'base.html' %}
+
+{% block body %}
+<div class="app-shell">
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <p class="eyebrow">Web app</p>
+            <h1>sistema.calcados.michelle</h1>
+            <p class="muted">Michelle Calçados • operação conectada</p>
+        </div>
+
+        <nav class="sidebar-nav">
+            {% for view in nav_views %}
+                {% set meta = view_meta.get(view, {}) %}
+                <a href="{{ url_for('dashboard', view=view) }}" class="nav-link {% if current_view == view %}active{% endif %}">
+                    <span class="nav-icon">{{ meta.get('icon', '•') }}</span>
+                    <span>{{ meta.get('label', view) }}</span>
+                </a>
+            {% endfor %}
+        </nav>
+
+        <div class="sidebar-foot">
+            <div class="mini-card stack-gap">
+                <div>
+                    <strong>{{ user.get('display_name') or user.get('username') }}</strong>
+                    <span>{{ user.get('username') }}</span>
+                </div>
+                <div class="badge {% if admin_mode %}badge-warning{% else %}badge-neutral{% endif %}">
+                    {% if admin_mode %}modo carvalho{% else %}modo padrão{% endif %}
+                </div>
+            </div>
+            <form method="post" action="{{ url_for('logout') }}">
+                <button type="submit" class="btn btn-ghost btn-block">Sair</button>
+            </form>
+        </div>
+    </aside>
+
+    <main class="main-content">
+        <header class="topbar">
+            <div>
+                {% set meta = view_meta.get(current_view, {}) %}
+                <p class="eyebrow">Painel operacional</p>
+                <h2>{{ meta.get('label', current_view) }}</h2>
+            </div>
+            <div class="topbar-actions">
+                {% if admin_mode %}
+                    <form method="post" action="{{ url_for('disable_admin_mode') }}" class="inline-form">
+                        <input type="hidden" name="return_view" value="{{ current_view }}">
+                        <button type="submit" class="btn btn-warning">Desativar modo Carvalho</button>
+                    </form>
+                {% else %}
+                    <form method="post" action="{{ url_for('enable_admin_mode') }}" class="inline-form compact-inline">
+                        <input type="hidden" name="return_view" value="{{ current_view }}">
+                        <input type="password" name="admin_password" placeholder="Senha modo Carvalho">
+                        <button type="submit" class="btn btn-dark">Ativar</button>
+                    </form>
+                {% endif %}
+            </div>
+        </header>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="flash-stack">
+                    {% for category, message in messages %}
+                        <div class="flash flash-{{ category }}">{{ message }}</div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        {% if current_view == 'executive' %}
+            {% set metrics = dashboard.get('metrics', {}) %}
+            {% set summary_cards = dashboard.get('summary_cards', {}) %}
+            <section class="hero-card">
+                <div>
+                    <p class="eyebrow">Centro executivo</p>
+                    <h3>Operação web otimizada para leitura rápida</h3>
+                    <p class="muted">Acompanhe estoque, produção, saídas, IA e integração sem sair do navegador.</p>
+                </div>
+                <div class="hero-pill-grid">
+                    <div class="hero-pill">
+                        <strong>{{ summary_cards.get('stock_total', {}).get('value', 0) | number_br }}</strong>
+                        <span>saldo total</span>
+                    </div>
+                    <div class="hero-pill">
+                        <strong>{{ summary_cards.get('production_today', {}).get('value', 0) | number_br }}</strong>
+                        <span>produção hoje</span>
+                    </div>
+                    <div class="hero-pill">
+                        <strong>{{ summary_cards.get('sales_today', {}).get('value', 0) | number_br }}</strong>
+                        <span>saídas hoje</span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="stats-grid">
+                {% for key, card in summary_cards.items() %}
+                    <article class="stat-card">
+                        <span>{{ key.replace('_', ' ') }}</span>
+                        <strong>{{ card.get('value', 0) | number_br }}</strong>
+                        <small>{{ card.get('subtitle', '-') }}</small>
+                    </article>
+                {% endfor %}
+            </section>
+
+            <section class="two-col-grid">
+                <article class="panel-card">
+                    <div class="panel-head">
+                        <h3>Top produção</h3>
+                        <span class="badge badge-neutral">últimos 7 dias</span>
+                    </div>
+                    {% if dashboard.get('top_produced') %}
+                        <div class="bar-list">
+                            {% set max_value = (dashboard.get('top_produced')[0].get('value', 1) if dashboard.get('top_produced') else 1) %}
+                            {% for item in dashboard.get('top_produced', []) %}
+                                <div class="bar-row">
+                                    <div class="bar-label"><strong>{{ item.get('label') }}</strong><span>{{ item.get('value') | number_br }} pares</span></div>
+                                    <div class="bar-track"><div class="bar-fill" style="width: {{ ((item.get('value', 0) / (max_value or 1)) * 100) | round(2) }}%"></div></div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="empty-state">Ainda não há produção suficiente para montar o ranking.</div>
+                    {% endif %}
+                </article>
+
+                <article class="panel-card">
+                    <div class="panel-head">
+                        <h3>Top saídas</h3>
+                        <span class="badge badge-neutral">últimos 7 dias</span>
+                    </div>
+                    {% if dashboard.get('top_sold') %}
+                        <div class="bar-list success-bars">
+                            {% set max_value = (dashboard.get('top_sold')[0].get('value', 1) if dashboard.get('top_sold') else 1) %}
+                            {% for item in dashboard.get('top_sold', []) %}
+                                <div class="bar-row">
+                                    <div class="bar-label"><strong>{{ item.get('label') }}</strong><span>{{ item.get('value') | number_br }} pares</span></div>
+                                    <div class="bar-track"><div class="bar-fill" style="width: {{ ((item.get('value', 0) / (max_value or 1)) * 100) | round(2) }}%"></div></div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="empty-state">Ainda não há saídas suficientes para montar o ranking.</div>
+                    {% endif %}
+                </article>
+            </section>
+
+            <section class="two-col-grid">
+                <article class="panel-card">
+                    <div class="panel-head">
+                        <h3>Pressão por referência</h3>
+                        <span class="badge badge-warning">priorização</span>
+                    </div>
+                    {% if dashboard.get('pressure') %}
+                        <div class="table-like">
+                            <div class="table-head row-4">
+                                <span>Item</span><span>Saldo</span><span>Risco</span><span>Prioridade</span>
+                            </div>
+                            {% for item in dashboard.get('pressure', []) %}
+                                <div class="table-row row-4">
+                                    <span>{{ item.get('variant_label') }}</span>
+                                    <span>{{ item.get('stock_total') | number_br }}</span>
+                                    <span>{{ item.get('risk_score') }}</span>
+                                    <span><span class="badge badge-{{ item.get('priority', 'medium') | lower | severity_class }}">{{ item.get('priority') }}</span></span>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="empty-state">Sem dados suficientes para analisar pressão de estoque.</div>
+                    {% endif %}
+                </article>
+
+                <article class="panel-card">
+                    <div class="panel-head">
+                        <h3>Alertas operacionais</h3>
+                        <span class="badge badge-danger">atenção</span>
+                    </div>
+                    {% if dashboard.get('alerts') %}
+                        <div class="alert-stack">
+                            {% for item in dashboard.get('alerts', []) %}
+                                <div class="alert-row alert-{{ item.get('severity', 'medium') | severity_class }}">
+                                    <div>
+                                        <strong>{{ item.get('title') }}</strong>
+                                        <p>{{ item.get('message') }}</p>
+                                    </div>
+                                    <span class="alert-source">{{ item.get('source') }}</span>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="empty-state">Nenhum alerta aberto agora.</div>
+                    {% endif %}
+                </article>
+            </section>
+        {% endif %}
+
+        {% if current_view == 'stock' %}
+            <section class="panel-card">
+                <div class="panel-head">
+                    <h3>Filtro operacional de estoque</h3>
+                    <span class="badge badge-neutral">consulta dinâmica</span>
+                </div>
+                <form method="get" action="{{ url_for('dashboard') }}" class="filter-grid">
+                    <input type="hidden" name="view" value="stock">
+                    <label>
+                        <span>Referência</span>
+                        <input type="text" name="reference" value="{{ selection.get('reference', '') }}" list="reference-list" placeholder="Ex.: 3079">
+                    </label>
+                    <label>
+                        <span>Cor base</span>
+                        <select name="base_color" id="stock-base-color">
+                            <option value="">Todas</option>
+                            {% for color in base_colors %}
+                                <option value="{{ color }}" {% if selection.get('base_color') == color %}selected{% endif %}>{{ color }}</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                    <label>
+                        <span>Acabamento</span>
+                        <select name="finish" id="stock-finish"></select>
+                    </label>
+                    <div class="filter-actions">
+                        <button type="submit" class="btn btn-primary">Filtrar</button>
+                        <a href="{{ url_for('dashboard', view='stock') }}" class="btn btn-ghost">Limpar</a>
+                    </div>
+                    <datalist id="reference-list">
+                        {% for reference in references %}
+                            <option value="{{ reference }}"></option>
+                        {% endfor %}
+                    </datalist>
+                </form>
+            </section>
+
+            {% if snapshot %}
+                <section class="panel-card">
+                    <div class="panel-head">
+                        <h3>{{ snapshot.get('variant_label', 'Item selecionado') }}</h3>
+                        <span class="badge {% if snapshot.get('negative_sizes') %}badge-danger{% elif snapshot.get('total_pairs', 0) <= 0 %}badge-warning{% else %}badge-positive{% endif %}">
+                            {{ snapshot.get('total_pairs', 0) | number_br }} pares
+                        </span>
+                    </div>
+                    <div class="stats-grid six-columns">
+                        {% for size, qty in snapshot.get('matrix', {}).items() %}
+                            <article class="stat-card size-card {% if qty < 0 %}state-critical{% elif qty == 0 %}state-warning{% else %}state-positive{% endif %}">
+                                <span>Numeração {{ size }}</span>
+                                <strong>{{ qty | number_br }}</strong>
+                                <small>saldo atual</small>
+                            </article>
+                        {% endfor %}
+                    </div>
+                    <div class="summary-inline">
+                        <span>Produção hoje: <strong>{{ snapshot.get('produced_today', 0) | number_br }}</strong></span>
+                        <span>Saídas hoje: <strong>{{ snapshot.get('sold_today', 0) | number_br }}</strong></span>
+                        <span>Estornos hoje: <strong>{{ snapshot.get('reversed_today', 0) | number_br }}</strong></span>
+                    </div>
+                </section>
+            {% endif %}
+
+            <section class="two-col-grid">
+                <article class="panel-card">
+                    <div class="panel-head">
+                        <h3>Alertas de estoque</h3>
+                        <span class="badge badge-warning">críticos</span>
+                    </div>
+                    {% if alerts %}
+                        <div class="table-like">
+                            <div class="table-head row-5"><span>Ref.</span><span>Material</span><span>Num.</span><span>Saldo</span><span>Nível</span></div>
+                            {% for item in alerts %}
+                                <div class="table-row row-5">
+                                    <span>{{ item.get('reference', '-') }}</span>
+                                    <span>{{ item.get('finish_display') or item.get('color_display') or item.get('variant_label') or '-' }}</span>
+                                    <span>{{ item.get('size', '-') }}</span>
+                                    <span>{{ item.get('quantity', 0) | number_br }}</span>
+                                    <span><span class="badge badge-{{ item.get('severity', 'medium') | severity_class }}">{{ item.get('severity') | priority_label }}</span></span>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="empty-state">Sem alertas críticos no momento.</div>
+                    {% endif %}
+                </article>
+
+                <article class="panel-card">
+                    <div class="panel-head">
+                        <h3>Visão geral filtrada</h3>
+                        <span class="badge badge-neutral">estoque</span>
+                    </div>
+                    {% if overview %}
+                        <div class="table-like">
+                            <div class="table-head row-5"><span>Ref.</span><span>Cor</span><span>Acab.</span><span>Saldo</span><span>Críticos</span></div>
+                            {% for item in overview[:80] %}
+                                <div class="table-row row-5">
+                                    <span>{{ item.get('reference', '-') }}</span>
+                                    <span>{{ item.get('base_color', '-') }}</span>
+                                    <span>{{ item.get('finish_display') or item.get('finish') or '-' }}</span>
+                                    <span>{{ item.get('total_pairs', 0) | number_br }}</span>
+                                    <span>{{ item.get('critical_sizes_count', 0) | number_br }}</span>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="empty-state">Nenhum item encontrado com o filtro informado.</div>
+                    {% endif %}
+                </article>
+            </section>
+        {% endif %}
+
+        {% if current_view == 'production' %}
+            <section class="two-col-grid production-layout">
+                <article class="panel-card">
+                    <div class="panel-head">
+                        <h3>Lançar produção</h3>
+                        <span class="badge badge-positive">entrada</span>
+                    </div>
+                    <form method="post" action="{{ url_for('production_register') }}" class="stack-form" id="production-form">
+                        <label>
+                            <span>Referência</span>
+                            <input type="text" name="reference" list="prod-reference-list" placeholder="Ex.: 3079" required>
+                        </label>
+                        <label>
+                            <span>Cor base</span>
+                            <select name="base_color" id="production-base-color" required>
+                                <option value="">Selecione</option>
+                                {% for color in base_colors %}
+                                    <option value="{{ color }}">{{ color }}</option>
+                                {% endfor %}
+                            </select>
+                        </label>
+                        <label>
+                            <span>Acabamento</span>
+                            <select name="finish" id="production-finish"></select>
+                        </label>
+                        <label class="checkbox-row">
+                            <input type="checkbox" name="is_full_sheet" id="is-full-sheet">
+                            <span>Usar ficha completa automática</span>
+                        </label>
+                        <div class="size-grid">
+                            {% for size in sizes %}
+                                <label>
+                                    <span>{{ size }}</span>
+                                    <input type="number" min="0" name="size_{{ size }}" value="0" data-size-input="{{ size }}">
+                                </label>
+                            {% endfor %}
+                        </div>
+                        <button type="submit" class="btn btn-primary">Registrar produção</button>
+                        <datalist id="prod-reference-list">
+                            {% for reference in references %}
+                                <option value="{{ reference }}"></option>
+                            {% endfor %}
+                        </datalist>
+                    </form>
+                </article>
+
+                <article class="panel-card">
+                    <div class="panel-head">
+                        <h3>Histórico recente</h3>
+                        <span class="badge badge-neutral">lotes</span>
+                    </div>
+                    {% if recent_production %}
+                        <div class="table-like">
+                            <div class="table-head row-6"><span>Data</span><span>Ref.</span><span>Cor</span><span>Lançamento</span><span>Total</span><span>Ação</span></div>
+                            {% for item in recent_production[:80] %}
+                                <div class="table-row row-6 action-row">
+                                    <span>{{ item.get('created_at') | datetime_br }}</span>
+                                    <span>{{ item.get('reference', '-') }}</span>
+                                    <span>{{ item.get('color_display') or '-' }}</span>
+                                    <span>{{ item.get('launch_label') or '-' }}</span>
+                                    <span>{{ item.get('total_pairs', 0) | number_br }}</span>
+                                    <span>
+                                        {% if admin_mode %}
+                                            <form method="post" action="{{ url_for('production_delete') }}">
+                                                <input type="hidden" name="movement_id" value="{{ item.get('id') }}">
+                                                <button type="submit" class="btn btn-danger btn-sm">Remover</button>
+                                            </form>
+                                        {% else %}
+                                            <span class="muted small">restrito</span>
+                                        {% endif %}
+                                    </span>
+                                </div>
+                                <div class="grade-preview">{{ item.get('grade_table_text') or '-' }}</div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="empty-state">Ainda não há lançamentos de produção.</div>
+                    {% endif %}
+                </article>
+            </section>
+
+            {% if admin_mode %}
+                <section class="panel-card">
+                    <div class="panel-head">
+                        <h3>Lixeira administrativa</h3>
+                        <div class="inline-actions">
+                            <form method="post" action="{{ url_for('production_purge') }}">
+                                <input type="hidden" name="purge_all" value="1">
+                                <button type="submit" class="btn btn-dark btn-sm">Esvaziar tudo</button>
+                            </form>
+                        </div>
+                    </div>
+                    {% if deleted_entries %}
+                        <div class="table-like">
+                            <div class="table-head row-6"><span>Removido em</span><span>Item</span><span>Total</span><span>Por</span><span>Motivo</span><span>Restaurar</span></div>
+                            {% for item in deleted_entries %}
+                                <div class="table-row row-6 action-row">
+                                    <span>{{ item.get('deleted_at') | datetime_br }}</span>
+                                    <span>{{ item.get('variant_label', '-') }}</span>
+                                    <span>{{ item.get('total_pairs', 0) | number_br }}</span>
+                                    <span>{{ item.get('deleted_by', '-') }}</span>
+                                    <span>{{ item.get('deleted_reason', '-') }}</span>
+                                    <span>
+                                        <form method="post" action="{{ url_for('production_restore') }}">
+                                            <input type="hidden" name="batch_uid" value="{{ item.get('batch_uid', '') }}">
+                                            <button type="submit" class="btn btn-primary btn-sm">Restaurar</button>
+                                        </form>
+                                    </span>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="empty-state">A lixeira administrativa está vazia.</div>
+                    {% endif %}
+                </section>
+            {% endif %}
+        {% endif %}
+
+        {% if current_view == 'integration' %}
+            <section class="panel-card">
+                <div class="panel-head">
+                    <h3>Configuração da integração</h3>
+                    <div class="inline-actions">
+                        <form method="post" action="{{ url_for('integration_test') }}"><button type="submit" class="btn btn-ghost btn-sm">Testar conexão</button></form>
+                        <form method="post" action="{{ url_for('integration_sync') }}"><button type="submit" class="btn btn-primary btn-sm">Sincronizar agora</button></form>
+                    </div>
+                </div>
+                <form method="post" action="{{ url_for('integration_save') }}" class="stack-form two-columns-form">
+                    <label class="checkbox-row span-2"><input type="checkbox" name="enabled" {% if sync_config.get('enabled') %}checked{% endif %}><span>Integração habilitada</span></label>
+                    <label>
+                        <span>Pasta monitorada</span>
+                        <input type="text" name="watch_folder" value="{{ sync_config.get('watch_folder', '') }}" placeholder="Caminho da pasta">
+                    </label>
+                    <label>
+                        <span>Intervalo de leitura (segundos)</span>
+                        <input type="number" min="5" name="scan_interval_seconds" value="{{ sync_config.get('scan_interval_seconds', 20) }}">
+                    </label>
+                    <label class="span-2 checkbox-row"><input type="checkbox" name="source_url_enabled" {% if sync_config.get('source_url_enabled') %}checked{% endif %}><span>Ativar leitura por URL segura</span></label>
+                    <label class="span-2">
+                        <span>URL da fonte</span>
+                        <input type="text" name="source_url" value="{{ sync_config.get('source_url', '') }}" placeholder="https://...">
+                    </label>
+                    <label>
+                        <span>Bearer token</span>
+                        <input type="text" name="auth_bearer_token" value="{{ sync_config.get('auth_bearer_token', '') }}" placeholder="Opcional">
+                    </label>
+                    <label>
+                        <span>Cookie</span>
+                        <input type="text" name="auth_cookie" value="{{ sync_config.get('auth_cookie', '') }}" placeholder="Opcional">
+                    </label>
+                    <label>
+                        <span>Aba XLSX</span>
+                        <input type="text" name="xlsx_sheet_name" value="{{ sync_config.get('xlsx_sheet_name', '') }}" placeholder="Opcional">
+                    </label>
+                    <label class="span-2">
+                        <span>Headers JSON</span>
+                        <textarea name="request_headers" rows="4" placeholder='{"Authorization":"Bearer ..."}'>{{ sync_config.get('request_headers', {}) | tojson(indent=2) }}</textarea>
+                    </label>
+                    <div class="span-2">
+                        <button type="submit" class="btn btn-primary">Salvar configuração</button>
+                    </div>
+                </form>
+            </section>
+
+            <section class="stats-grid four-columns">
+                <article class="stat-card"><span>Conexão</span><strong>{{ 'OK' if connection.get('connection_test', {}).get('connected') else 'Pendente' }}</strong><small>{{ connection.get('connection_test', {}).get('method_label', '-') }}</small></article>
+                <article class="stat-card"><span>Importados</span><strong>{{ connection.get('imported_records', 0) | number_br }}</strong><small>registros aplicados</small></article>
+                <article class="stat-card"><span>Duplicados</span><strong>{{ connection.get('duplicated_records', 0) | number_br }}</strong><small>linhas ignoradas</small></article>
+                <article class="stat-card"><span>Estornos</span><strong>{{ connection.get('reversed_records', 0) | number_br }}</strong><small>reversões aplicadas</small></article>
+            </section>
+
+            <section class="two-col-grid">
+                <article class="panel-card">
+                    <div class="panel-head"><h3>Jobs de sincronização</h3><span class="badge badge-neutral">histórico</span></div>
+                    {% if sync_jobs %}
+                        <div class="table-like">
+                            <div class="table-head row-5"><span>Data</span><span>Status</span><span>Arquivos</span><span>Importados</span><span>Mensagem</span></div>
+                            {% for item in sync_jobs %}
+                                <div class="table-row row-5">
+                                    <span>{{ item.get('created_at') | datetime_br }}</span>
+                                    <span>{{ item.get('status', '-') }}</span>
+                                    <span>{{ item.get('filename', '-') }}</span>
+                                    <span>{{ item.get('imported_lines', 0) | number_br }}</span>
+                                    <span>{{ item.get('message', '-') }}</span>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="empty-state">Nenhum job registrado ainda.</div>
+                    {% endif %}
+                </article>
+
+                <article class="panel-card">
+                    <div class="panel-head"><h3>Vendas sincronizadas</h3><span class="badge badge-positive">saídas</span></div>
+                    {% if external_sales %}
+                        <div class="table-like">
+                            <div class="table-head row-6"><span>Atualizado</span><span>Pedido</span><span>Status</span><span>Ref.</span><span>Num.</span><span>Qtd</span></div>
+                            {% for item in external_sales %}
+                                <div class="table-row row-6">
+                                    <span>{{ item.get('updated_at') | datetime_br }}</span>
+                                    <span>{{ item.get('sale_number') or item.get('sale_uid') or '-' }}</span>
+                                    <span>{{ item.get('sale_status', '-') }}</span>
+                                    <span>{{ item.get('reference', '-') }}</span>
+                                    <span>{{ item.get('size', '-') }}</span>
+                                    <span>{{ item.get('quantity', 0) | number_br }}</span>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="empty-state">Nenhuma venda sincronizada ainda.</div>
+                    {% endif %}
+                </article>
+            </section>
+
+            <section class="panel-card">
+                <div class="panel-head"><h3>Logs da integração</h3><span class="badge badge-neutral">auditoria</span></div>
+                {% if integration_logs %}
+                    <div class="table-like">
+                        <div class="table-head row-5"><span>Data</span><span>Fonte</span><span>Nível</span><span>Mensagem</span><span>Payload</span></div>
+                        {% for item in integration_logs %}
+                            <div class="table-row row-5">
+                                <span>{{ item.get('created_at') | datetime_br }}</span>
+                                <span>{{ item.get('source_name', '-') }}</span>
+                                <span>{{ item.get('level') or item.get('status') or '-' }}</span>
+                                <span>{{ item.get('message', '-') }}</span>
+                                <span>{{ item.get('payload', {}) | tojson }}</span>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="empty-state">Sem logs no momento.</div>
+                {% endif %}
+            </section>
+        {% endif %}
+
+        {% if current_view == 'reports' %}
+            <section class="panel-card">
+                <div class="panel-head">
+                    <h3>Filtros do relatório</h3>
+                    <a href="{{ url_for('reports_pdf', report_type=report_type, start_date=start_date, end_date=end_date) }}" class="btn btn-primary btn-sm">Baixar PDF</a>
+                </div>
+                <form method="get" action="{{ url_for('dashboard') }}" class="filter-grid compact-grid">
+                    <input type="hidden" name="view" value="reports">
+                    <label>
+                        <span>Tipo</span>
+                        <select name="report_type">
+                            <option value="all" {% if report_type == 'all' %}selected{% endif %}>Geral</option>
+                            <option value="production" {% if report_type == 'production' %}selected{% endif %}>Produção</option>
+                            <option value="sales" {% if report_type == 'sales' %}selected{% endif %}>Saídas</option>
+                        </select>
+                    </label>
+                    <label>
+                        <span>Data inicial</span>
+                        <input type="date" name="start_date" value="{{ start_date }}">
+                    </label>
+                    <label>
+                        <span>Data final</span>
+                        <input type="date" name="end_date" value="{{ end_date }}">
+                    </label>
+                    <div class="filter-actions">
+                        <button type="submit" class="btn btn-primary">Atualizar relatório</button>
+                    </div>
+                </form>
+            </section>
+
+            <section class="stats-grid four-columns">
+                <article class="stat-card"><span>Linhas</span><strong>{{ summary.get('row_count', 0) | number_br }}</strong><small>movimentações</small></article>
+                <article class="stat-card"><span>Produção</span><strong>{{ summary.get('production_total', 0) | number_br }}</strong><small>pares</small></article>
+                <article class="stat-card"><span>Saídas</span><strong>{{ summary.get('sales_total', 0) | number_br }}</strong><small>pares</small></article>
+                <article class="stat-card"><span>Total</span><strong>{{ summary.get('total_pairs', 0) | number_br }}</strong><small>pares movimentados</small></article>
+            </section>
+
+            <section class="two-col-grid">
+                <article class="panel-card">
+                    <div class="panel-head"><h3>Linha do tempo</h3><span class="badge badge-neutral">10 pontos</span></div>
+                    {% if charts.get('timeline_points') %}
+                        <div class="timeline-bars">
+                            {% for item in charts.get('timeline_points', []) %}
+                                {% set peak = [item.get('production', 0), item.get('sales', 0), item.get('reversal', 0)] | max %}
+                                <div class="timeline-col">
+                                    <div class="timeline-stack">
+                                        <div class="timeline-bar blue" style="height: {{ (item.get('production', 0) / (peak or 1) * 100) | round(2) }}%"></div>
+                                        <div class="timeline-bar green" style="height: {{ (item.get('sales', 0) / (peak or 1) * 100) | round(2) }}%"></div>
+                                        <div class="timeline-bar amber" style="height: {{ (item.get('reversal', 0) / (peak or 1) * 100) | round(2) }}%"></div>
+                                    </div>
+                                    <span>{{ item.get('label') }}</span>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="empty-state">Sem dados suficientes para a linha do tempo.</div>
+                    {% endif %}
+                </article>
+
+                <article class="panel-card">
+                    <div class="panel-head"><h3>Referências com maior volume</h3><span class="badge badge-neutral">ranking</span></div>
+                    {% if charts.get('top_reference_points') %}
+                        <div class="bar-list">
+                            {% set max_value = (charts.get('top_reference_points')[0].get('value', 1) if charts.get('top_reference_points') else 1) %}
+                            {% for item in charts.get('top_reference_points', []) %}
+                                <div class="bar-row">
+                                    <div class="bar-label"><strong>{{ item.get('label') }}</strong><span>{{ item.get('value') | number_br }}</span></div>
+                                    <div class="bar-track"><div class="bar-fill" style="width: {{ ((item.get('value', 0) / (max_value or 1)) * 100) | round(2) }}%"></div></div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="empty-state">Nenhuma referência movimentada no período.</div>
+                    {% endif %}
+                </article>
+            </section>
+
+            <section class="panel-card">
+                <div class="panel-head"><h3>Movimentações</h3><span class="badge badge-neutral">{{ rows|length }} linha(s)</span></div>
+                {% if rows %}
+                    <div class="table-like">
+                        <div class="table-head row-7"><span>Data</span><span>Tipo</span><span>Ref.</span><span>Cor</span><span>Acab.</span><span>Num.</span><span>Qtd</span></div>
+                        {% for item in rows[:200] %}
+                            <div class="table-row row-7">
+                                <span>{{ item.get('created_at') | datetime_br }}</span>
+                                <span>{{ item.get('movement_type', '-') }}</span>
+                                <span>{{ item.get('reference', '-') }}</span>
+                                <span>{{ item.get('base_color', '-') }}</span>
+                                <span>{{ item.get('finish_display') or item.get('finish') or '-' }}</span>
+                                <span>{{ item.get('size', '-') }}</span>
+                                <span>{{ item.get('quantity', 0) | number_br }}</span>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="empty-state">Nenhuma movimentação encontrada nesse período.</div>
+                {% endif %}
+            </section>
+        {% endif %}
+
+        {% if current_view == 'ai' %}
+            <section class="stats-grid four-columns">
+                <article class="stat-card"><span>Modo</span><strong>{{ runtime.get('label', '-') }}</strong><small>{{ runtime.get('provider', '-') }}</small></article>
+                <article class="stat-card"><span>Modelo</span><strong>{{ runtime.get('model', '-') }}</strong><small>motor atual</small></article>
+                <article class="stat-card"><span>E-mail</span><strong>{{ 'Pronto' if runtime.get('channels', {}).get('email', {}).get('ready') else 'Pendente' }}</strong><small>{{ runtime.get('channels', {}).get('email', {}).get('hint', '-') }}</small></article>
+                <article class="stat-card"><span>WhatsApp</span><strong>{{ 'Pronto' if runtime.get('channels', {}).get('whatsapp', {}).get('ready') else 'Pendente' }}</strong><small>{{ runtime.get('channels', {}).get('whatsapp', {}).get('hint', '-') }}</small></article>
+            </section>
+
+            <section class="two-col-grid ai-layout">
+                <article class="panel-card">
+                    <div class="panel-head">
+                        <h3>iTeligence Michelle</h3>
+                        <div class="inline-actions">
+                            <form method="post" action="{{ url_for('ai_run') }}"><button type="submit" class="btn btn-ghost btn-sm">Rodar IA agora</button></form>
+                            <form method="post" action="{{ url_for('notifications_test') }}"><button type="submit" class="btn btn-primary btn-sm">Testar canais</button></form>
+                        </div>
+                    </div>
+                    <p class="muted">{{ runtime.get('details', '-') }}</p>
+
+                    <div class="chat-box" id="chat-box">
+                        {% if chat_history %}
+                            {% for item in chat_history %}
+                                <div class="chat-message {% if item.get('role') == 'assistant' %}assistant{% else %}user{% endif %}">
+                                    <strong>{{ 'iTeligence Michelle' if item.get('role') == 'assistant' else 'Você' }}</strong>
+                                    <p>{{ item.get('content', '-') }}</p>
+                                </div>
+                            {% endfor %}
+                        {% else %}
+                            <div class="empty-state">Ainda não há histórico de conversa.</div>
+                        {% endif %}
+                    </div>
+
+                    <form class="chat-form" id="chat-form">
+                        <div class="selection-grid compact-grid">
+                            <label>
+                                <span>Referência</span>
+                                <input type="text" id="chat-reference" list="ai-reference-list" placeholder="Opcional">
+                            </label>
+                            <label>
+                                <span>Cor base</span>
+                                <select id="ai-base-color">
+                                    <option value="">Opcional</option>
+                                    {% for color in base_colors %}
+                                        <option value="{{ color }}">{{ color }}</option>
+                                    {% endfor %}
+                                </select>
+                            </label>
+                            <label>
+                                <span>Acabamento</span>
+                                <select id="ai-finish"></select>
+                            </label>
+                        </div>
+                        <textarea id="chat-question" rows="4" placeholder="Pergunte sobre estoque, produção, prioridades, saídas, integração ou melhorias..."></textarea>
+                        <div class="filter-actions">
+                            <button type="submit" class="btn btn-primary">Enviar pergunta</button>
+                        </div>
+                        <datalist id="ai-reference-list">
+                            {% for reference in references %}
+                                <option value="{{ reference }}"></option>
+                            {% endfor %}
+                        </datalist>
+                    </form>
+                </article>
+
+                <article class="panel-card">
+                    <div class="panel-head"><h3>Tarefas internas</h3><span class="badge badge-neutral">checklist</span></div>
+                    <form method="post" action="{{ url_for('task_add') }}" class="inline-task-form">
+                        <input type="text" name="title" placeholder="Nova tarefa operacional" required>
+                        <select name="priority">
+                            <option value="high">Alta</option>
+                            <option value="medium" selected>Média</option>
+                            <option value="low">Baixa</option>
+                        </select>
+                        <button type="submit" class="btn btn-primary btn-sm">Adicionar</button>
+                    </form>
+                    {% if tasks %}
+                        <div class="task-list">
+                            {% for item in tasks %}
+                                <div class="task-row {% if item.get('done') %}done{% endif %}">
+                                    <form method="post" action="{{ url_for('task_toggle') }}" class="inline-form grow">
+                                        <input type="hidden" name="task_id" value="{{ item.get('id') }}">
+                                        <input type="hidden" name="done" value="{{ 0 if item.get('done') else 1 }}">
+                                        <button type="submit" class="task-toggle">{{ '✓' if item.get('done') else '○' }}</button>
+                                    </form>
+                                    <div class="task-copy">
+                                        <strong>{{ item.get('title') }}</strong>
+                                        <span class="badge badge-{{ item.get('priority', 'medium') | severity_class }}">{{ item.get('priority') | priority_label }}</span>
+                                    </div>
+                                    <form method="post" action="{{ url_for('task_delete') }}">
+                                        <input type="hidden" name="task_id" value="{{ item.get('id') }}">
+                                        <button type="submit" class="btn btn-danger btn-sm">Remover</button>
+                                    </form>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="empty-state">Nenhuma tarefa cadastrada.</div>
+                    {% endif %}
+
+                    <div class="panel-head panel-head-spaced"><h3>Recomendações da IA</h3><span class="badge badge-positive">produção</span></div>
+                    {% if dashboard.get('recommendations') %}
+                        <div class="table-like">
+                            <div class="table-head row-5"><span>Item</span><span>Num.</span><span>Qtd</span><span>Confiança</span><span>Urgência</span></div>
+                            {% for item in dashboard.get('recommendations', []) %}
+                                <div class="table-row row-5">
+                                    <span>{{ item.get('variant_label', '-') }}</span>
+                                    <span>{{ item.get('size', '-') }}</span>
+                                    <span>{{ item.get('suggested_quantity', 0) | number_br }}</span>
+                                    <span>{{ item.get('confidence', 0) }}%</span>
+                                    <span><span class="badge badge-{{ item.get('urgency', 'medium') | severity_class }}">{{ item.get('urgency', '-') }}</span></span>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="empty-state">A IA ainda não gerou recomendações nesta base.</div>
+                    {% endif %}
+                </article>
+            </section>
+        {% endif %}
+    </main>
+</div>
+
+<script>
+const finishMap = {{ finish_map | default({}, true) | tojson }};
+const fullSheetDefaults = {{ full_sheet_defaults | default({}, true) | tojson }};
+const currentSelection = {{ selection | default({}, true) | tojson }};
+
+function populateFinishSelect(baseColorId, finishId, selectedValue) {
+    const colorSelect = document.getElementById(baseColorId);
+    const finishSelect = document.getElementById(finishId);
+    if (!colorSelect || !finishSelect) return;
+    const color = colorSelect.value || '';
+    const options = finishMap[color] || [{ value: '', label: color || 'Todos' }];
+    finishSelect.innerHTML = '';
+    const emptyOption = document.createElement('option');
+    emptyOption.value = '';
+    emptyOption.textContent = color ? 'Padrão' : 'Todos';
+    finishSelect.appendChild(emptyOption);
+    options.forEach((item) => {
+        const option = document.createElement('option');
+        option.value = item.value || '';
+        option.textContent = item.label || item.value || color || 'Padrão';
+        if ((selectedValue || '') === option.value) {
+            option.selected = true;
+        }
+        finishSelect.appendChild(option);
+    });
+    if (!selectedValue) {
+        finishSelect.value = '';
+    }
+}
+
+function wireFinishSelect(baseColorId, finishId, selectedValue) {
+    const baseSelect = document.getElementById(baseColorId);
+    if (!baseSelect) return;
+    populateFinishSelect(baseColorId, finishId, selectedValue || '');
+    baseSelect.addEventListener('change', () => populateFinishSelect(baseColorId, finishId, ''));
+}
+
+wireFinishSelect('stock-base-color', 'stock-finish', currentSelection.finish || '');
+wireFinishSelect('production-base-color', 'production-finish', '');
+wireFinishSelect('ai-base-color', 'ai-finish', '');
+
+const fullSheetCheckbox = document.getElementById('is-full-sheet');
+if (fullSheetCheckbox) {
+    fullSheetCheckbox.addEventListener('change', () => {
+        document.querySelectorAll('[data-size-input]').forEach((input) => {
+            const size = input.getAttribute('data-size-input');
+            if (fullSheetCheckbox.checked) {
+                input.value = fullSheetDefaults[size] || 0;
+            }
+        });
+    });
+}
+
+const chatForm = document.getElementById('chat-form');
+if (chatForm) {
+    chatForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const questionInput = document.getElementById('chat-question');
+        const chatBox = document.getElementById('chat-box');
+        const question = (questionInput.value || '').trim();
+        if (!question) return;
+
+        const userMessage = document.createElement('div');
+        userMessage.className = 'chat-message user';
+        userMessage.innerHTML = '<strong>Você</strong><p></p>';
+        userMessage.querySelector('p').textContent = question;
+        chatBox.appendChild(userMessage);
+        chatBox.scrollTop = chatBox.scrollHeight;
+        questionInput.value = '';
+
+        const payload = {
+            question,
+            reference: document.getElementById('chat-reference')?.value || '',
+            base_color: document.getElementById('ai-base-color')?.value || '',
+            finish: document.getElementById('ai-finish')?.value || ''
+        };
+
+        try {
+            const response = await fetch('{{ url_for('api_chat') }}', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await response.json();
+            const assistantMessage = document.createElement('div');
+            assistantMessage.className = 'chat-message assistant';
+            assistantMessage.innerHTML = '<strong>iTeligence Michelle</strong><p></p>';
+            assistantMessage.querySelector('p').textContent = data.answer || 'Sem resposta.';
+            chatBox.appendChild(assistantMessage);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        } catch (error) {
+            const errorMessage = document.createElement('div');
+            errorMessage.className = 'chat-message assistant';
+            errorMessage.innerHTML = '<strong>iTeligence Michelle</strong><p>Falha ao enviar a pergunta para a IA.</p>';
+            chatBox.appendChild(errorMessage);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+    });
+}
+</script>
+{% endblock %}

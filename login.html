@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+
+{% block body %}
+<div class="login-shell">
+    <div class="login-panel">
+        <div class="brand-row">
+            <div>
+                <p class="eyebrow">Plataforma web</p>
+                <h1>sistema.calcados.michelle</h1>
+                <p class="muted">Controle operacional, produção, integração UpSeller, relatórios e iTeligence Michelle em ambiente web.</p>
+            </div>
+            <div class="badge badge-positive">online-ready</div>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="flash-stack compact">
+                    {% for category, message in messages %}
+                        <div class="flash flash-{{ category }}">{{ message }}</div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <form method="post" class="login-form">
+            <label>
+                <span>Usuário</span>
+                <input type="text" name="username" value="{{ username }}" placeholder="Digite o usuário" autocomplete="username" required>
+            </label>
+            <label>
+                <span>Senha</span>
+                <input type="password" name="password" placeholder="Digite a senha" autocomplete="current-password" required>
+            </label>
+            <button type="submit" class="btn btn-primary btn-block">Entrar no sistema</button>
+        </form>
+
+        <div class="login-footer-grid">
+            <div class="mini-card">
+                <strong>Estoque</strong>
+                <span>Leitura operacional e alertas</span>
+            </div>
+            <div class="mini-card">
+                <strong>Produção</strong>
+                <span>Lançamentos e ficha completa</span>
+            </div>
+            <div class="mini-card">
+                <strong>UpSeller</strong>
+                <span>Conexão, sync e auditoria</span>
+            </div>
+            <div class="mini-card">
+                <strong>IA</strong>
+                <span>Prioridades, chat e decisões</span>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
